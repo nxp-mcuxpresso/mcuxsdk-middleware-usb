@@ -2,7 +2,13 @@
 @page middleware_log Middleware Change Log
 
 @section USB USB stack for MCUXpresso SDK
-  The current version of USB stack is 2.12.2.
+  The current version of USB stack is 2.12.3.
+  - 2.12.3
+    - Bug fixes:
+      - Fix one CVE issue: A missing bounds check on a host-controlled field in the RNDIS device class driver of the NXP MCUXpresso SDK USB middleware up to release 26.06.00-lts and 26.09.00-pvw2 allows a malicious USB host to read arbitrary memory from the connected device. Acknowledgment: NXP would like to thank dread (d7ead) for the responsible disclosure.
+      - Fix one CVE issue: A missing bounds check on a device-controlled field in the USB host video, audio and cdc class drivers of the NXP MCUXpresso SDK USB middleware up to release 26.06.00-lts and 26.09.00-pvw2 allows a malicious USB device to trigger a heap buffer overflow when plugged into an affected host, potentially leading to memory corruption and loss of device availability. Acknowledgment: NXP would like to thank dread (d7ead) for the responsible disclosure.
+    - Improvement:
+      - Comprehensive bounds-checking and input-validation hardening across the USB stack - device class drivers (RNDIS, MSC/UFI, MTP, CCID, chapter 9 control transfers), host class drivers (Audio, CDC, RNDIS, Hub, PHDC, Video), host enumeration and controller code, the Power Delivery stack (PD/PTN5110 chunked and extended messages, vendor VDM), and the Ethernet adapters - validating descriptor, message, and transfer lengths before use to prevent out-of-bounds reads and writes, integer overflow and underflow, and stale or mis-pointed buffer access when handling malformed or malicious USB and PD data.
   - 2.12.2
     - Improvement:
       - On IP3511 controller driver, pass mandatory and required rules for MSG on Coverity system.
