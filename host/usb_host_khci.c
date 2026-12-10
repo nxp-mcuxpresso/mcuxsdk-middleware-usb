@@ -479,27 +479,40 @@ static void _USB_HostKhciGetRightTrRequest(usb_host_controller_handle handle, us
     /* will get the first transfer from active list if no active transfer in async list */
     if ((0U != usbHostPointer->asyncListAvtive) && (NULL != usbHostPointer->asyncListPointer))
     {
+        frame_number  = _USB_HostKhciGetFrameCount(usbHostPointer);
         tempTransfer  = usbHostPointer->asyncListPointer;
-        firstTransfer = tempTransfer;
-        *transfer     = firstTransfer;
-
-        if (tempTransfer->next != NULL)
-        {
-            usbHostPointer->asyncListPointer = tempTransfer->next;
-        }
-        else
-        {
-            USB_HostKhciUnlock();
-            return;
-        }
-        tempTransfer = tempTransfer->next;
-        while (tempTransfer != NULL)
+        prevTtransfer = NULL;
+        /* Skip a transfer whose pipe got NAK in the current frame: it is tried again in the next frame */
+        while ((tempTransfer != NULL) && (tempTransfer->transferPipe->currentCount == frame_number))
         {
             prevTtransfer = tempTransfer;
             tempTransfer  = tempTransfer->next;
         }
-        prevTtransfer->next = firstTransfer;
-        firstTransfer->next = NULL;
+        if (tempTransfer != NULL)
+        {
+            firstTransfer = tempTransfer;
+            *transfer     = firstTransfer;
+            /* Will move the selected transfer to end of the async list */
+            if (firstTransfer->next != NULL)
+            {
+                if (prevTtransfer == NULL)
+                {
+                    usbHostPointer->asyncListPointer = firstTransfer->next;
+                }
+                else
+                {
+                    prevTtransfer->next = firstTransfer->next;
+                }
+                tempTransfer = firstTransfer->next;
+                while (tempTransfer != NULL)
+                {
+                    prevTtransfer = tempTransfer;
+                    tempTransfer  = tempTransfer->next;
+                }
+                prevTtransfer->next = firstTransfer;
+                firstTransfer->next = NULL;
+            }
+        }
     }
     USB_HostKhciUnlock();
 }
@@ -1232,7 +1245,9 @@ static khci_tr_state_t _USB_HostKhciFinishTranfer(usb_host_controller_handle han
                 }
                 else
                 {
-                    usbHostPointer->trState = (uint32_t)kKhci_TrGetMsg;
+                    /* Record the frame of the NAK, the pipe is not tried again in this frame */
+                    transfer->transferPipe->currentCount = _USB_HostKhciGetFrameCount(usbHostPointer);
+                    usbHostPointer->trState              = (uint32_t)kKhci_TrGetMsg;
                     (void)OSA_EventSet(usbHostPointer->khciEventPointer, USB_KHCI_EVENT_MSG);
                 }
             }
